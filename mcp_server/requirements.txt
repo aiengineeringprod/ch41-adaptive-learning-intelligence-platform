@@ -1,0 +1,6 @@
+# MCP server dependencies (pinned). Same MCP SDK version as the API image.
+mcp==1.30.0
+pydantic==2.12.5
+httpx==0.28.1
+pytest==9.0.3
+pytest-asyncio==1.5.0

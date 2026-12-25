@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "envName": { "value": "alip-dev" },
+    "apiImage": { "value": "REPLACE_WITH_REGISTRY/alip-api:0.1.0" },
+    "mcpImage": { "value": "REPLACE_WITH_REGISTRY/alip-mcp:0.1.0" },
+    "webImage": { "value": "REPLACE_WITH_REGISTRY/alip-web:0.1.0" },
+    "oidcIssuer": { "value": "REPLACE_WITH_OIDC_ISSUER_URL" },
+    "oidcJwksUrl": { "value": "REPLACE_WITH_OIDC_JWKS_URL" },
+    "dbAdminPassword": { "reference": { "keyVault": { "id": "REPLACE_WITH_KEY_VAULT_RESOURCE_ID" }, "secretName": "pg-admin-password" } }
+  }
+}

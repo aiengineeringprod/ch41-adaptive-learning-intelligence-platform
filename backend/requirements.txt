@@ -1,0 +1,24 @@
+fastapi==0.168.5
+uvicorn==0.32.1
+pydantic==2.12.5
+pydantic-settings==2.11.0
+sqlalchemy==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+pgvector==0.3.6
+PyJWT==2.15.0
+httpx==0.28.1
+langchain-core==1.9.6
+langchain-text-splitters==1.2.0
+langgraph==1.2.25
+prometheus-client==0.21.0
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2  # FEATURE_OTEL_EXPORTER only
+cryptography==50.0.0  # RSA verification for FEATURE_OIDC_JWKS
+redis==5.2.1  # FEATURE_SHARED_RATE_LIMIT only
+mcp==1.30.0
+# test tooling
+pytest==9.0.3
+pytest-asyncio==1.5.0
+fakeredis==2.26.2  # in-memory Redis fake for FEATURE_SHARED_RATE_LIMIT tests

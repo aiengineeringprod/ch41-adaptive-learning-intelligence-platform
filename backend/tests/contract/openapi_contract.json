@@ -1,0 +1,431 @@
+[
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_approvals_v1_approvals_get",
+    "path": "/v1/approvals"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "get_approval_v1_approvals__approval_id__get",
+    "path": "/v1/approvals/{approval_id}"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "approve_v1_approvals__approval_id__approve_post",
+    "path": "/v1/approvals/{approval_id}/approve"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "execute_v1_approvals__approval_id__execute_post",
+    "path": "/v1/approvals/{approval_id}/execute"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "reconcile_v1_approvals__approval_id__reconcile_post",
+    "path": "/v1/approvals/{approval_id}/reconcile"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "submit_attempt_v1_attempts_post",
+    "path": "/v1/attempts"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_audit_v1_audit_events_get",
+    "path": "/v1/audit-events"
+  },
+  {
+    "codes": [
+      "200",
+      "403",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "dev_token_v1_auth_dev_token_post",
+    "path": "/v1/auth/dev-token"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "search_content_v1_content_search_get",
+    "path": "/v1/content/search"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "import_curriculum_v1_curriculum_import_post",
+    "path": "/v1/curriculum/import"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_items_v1_curriculum_items_get",
+    "path": "/v1/curriculum/items"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_skills_v1_curriculum_skills_get",
+    "path": "/v1/curriculum/skills"
+  },
+  {
+    "codes": [
+      "200",
+      "404"
+    ],
+    "method": "get",
+    "operationId": "personas_v1_demo_personas_get",
+    "path": "/v1/demo/personas"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_experiments_v1_experiments_get",
+    "path": "/v1/experiments"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "create_experiment_v1_experiments_post",
+    "path": "/v1/experiments"
+  },
+  {
+    "codes": [
+      "200",
+      "503"
+    ],
+    "method": "get",
+    "operationId": "health_v1_health_get",
+    "path": "/v1/health"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_documents_v1_ingestion_documents_get",
+    "path": "/v1/ingestion/documents"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "ingest_document_v1_ingestion_documents_post",
+    "path": "/v1/ingestion/documents"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "class_insights_v1_instructors_classes__class_id__insights_get",
+    "path": "/v1/instructors/classes/{class_id}/insights"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "recommend_v1_interventions_recommend_post",
+    "path": "/v1/interventions/recommend"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "create_learner_v1_learners_post",
+    "path": "/v1/learners"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "delete",
+    "operationId": "delete_learner_v1_learners__learner_id__delete",
+    "path": "/v1/learners/{learner_id}"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "get_learner_profile_v1_learners__learner_id__get",
+    "path": "/v1/learners/{learner_id}"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "grant_consent_v1_learners__learner_id__consents_post",
+    "path": "/v1/learners/{learner_id}/consents"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "withdraw_consent_v1_learners__learner_id__consents__consent_id__withdraw_post",
+    "path": "/v1/learners/{learner_id}/consents/{consent_id}/withdraw"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "export_learner_v1_learners__learner_id__export_get",
+    "path": "/v1/learners/{learner_id}/export"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "get_mastery_v1_learners__learner_id__mastery_get",
+    "path": "/v1/learners/{learner_id}/mastery"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_recommendations_v1_learners__learner_id__recommendations_get",
+    "path": "/v1/learners/{learner_id}/recommendations"
+  },
+  {
+    "codes": [
+      "201",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "give_feedback_v1_recommendations__rec_id__feedback_post",
+    "path": "/v1/recommendations/{rec_id}/feedback"
+  },
+  {
+    "codes": [
+      "202",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "override_recommendation_v1_recommendations__rec_id__override_post",
+    "path": "/v1/recommendations/{rec_id}/override"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "list_runs_v1_workflow_runs_get",
+    "path": "/v1/workflow-runs"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "get",
+    "operationId": "get_run_v1_workflow_runs__run_id__get",
+    "path": "/v1/workflow-runs/{run_id}"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "cancel_run_v1_workflow_runs__run_id__cancel_post",
+    "path": "/v1/workflow-runs/{run_id}/cancel"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "pause_run_v1_workflow_runs__run_id__pause_post",
+    "path": "/v1/workflow-runs/{run_id}/pause"
+  },
+  {
+    "codes": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "409",
+      "422"
+    ],
+    "method": "post",
+    "operationId": "resume_run_v1_workflow_runs__run_id__resume_post",
+    "path": "/v1/workflow-runs/{run_id}/resume"
+  }
+]

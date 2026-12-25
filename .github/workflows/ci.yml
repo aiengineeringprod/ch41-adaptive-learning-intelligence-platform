@@ -1,0 +1,67 @@
+# CI: runs the same commands as docs/test-report.md. Written in phase 2 and NOT yet executed on GitHub.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure environment
+        run: cp .env.example .env
+      - name: Start stack
+        run: docker compose up -d --build --wait
+      - name: API tests (unit, integration, contract, security, failure, eval)
+        run: docker compose run --rm api pytest -q -p no:cacheprovider
+      - name: API tests with FEATURE_RLS=true
+        run: docker compose run --rm -e FEATURE_RLS=true api pytest -q -p no:cacheprovider
+      - name: MCP tests
+        run: docker compose run --rm --entrypoint "" mcp sh -c "cd /srv && python -m pytest -q -p no:cacheprovider mcp_server/tests"
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
+
+  lint-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.8 pip-audit==2.10.1
+      - run: ruff check backend mcp_server scripts
+      - run: pip-audit -r backend/requirements.lock.txt --progress-spinner off
+      - run: pip-audit -r mcp_server/requirements.lock.txt --progress-spinner off
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test -- --run
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep build --file deploy/azure/main.bicep --stdout > /dev/null

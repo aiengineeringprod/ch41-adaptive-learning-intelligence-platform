@@ -1,0 +1,159 @@
+# Adaptive Learning Intelligence Platform: local stack (Chapter 41 companion).
+# Ports: web 3041 | api 8041 | postgres 5541 | mcp 9041
+# Feature flags default OFF (see docs/feature-flags.md). Demo defaults below keep Swagger and /metrics on.
+name: adaptive-learning-intelligence-platform
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: adaptive_learning
+      POSTGRES_USER: adaptive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adaptive-dev-only-password}
+    ports:
+      - "${POSTGRES_PORT:-5541}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adaptive -d adaptive_learning"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1G }
+    restart: unless-stopped
+
+  api:
+    <<: *hardening
+    build:
+      context: ./backend
+    environment:
+      APP_ENV: ${APP_ENV:-demo}
+      AUTH_MODE: ${AUTH_MODE:-dev}
+      DATABASE_URL: postgresql+asyncpg://adaptive:${POSTGRES_PASSWORD:-adaptive-dev-only-password}@db:5432/adaptive_learning
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789}
+      DEV_TOKEN_ENABLED: ${DEV_TOKEN_ENABLED:-true}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+      WORKFLOW_TIMEOUT_S: ${WORKFLOW_TIMEOUT_S:-20}
+      EXECUTE_TIMEOUT_S: ${EXECUTE_TIMEOUT_S:-10}
+      APPROVAL_TTL_MINUTES: ${APPROVAL_TTL_MINUTES:-30}
+      MIN_COHORT_SIZE: ${MIN_COHORT_SIZE:-5}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hashing}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+      AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-4o-mini}
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://dev-issuer.adaptive-learning.local}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      FEATURE_OIDC_JWKS: ${FEATURE_OIDC_JWKS:-false}
+      FEATURE_AZURE_OPENAI_EMBEDDINGS: ${FEATURE_AZURE_OPENAI_EMBEDDINGS:-false}
+      FEATURE_AZURE_OPENAI_CHAT: ${FEATURE_AZURE_OPENAI_CHAT:-false}
+      FEATURE_OTEL_EXPORTER: ${FEATURE_OTEL_EXPORTER:-false}
+      FEATURE_RLS: ${FEATURE_RLS:-false}
+      FEATURE_SHARED_RATE_LIMIT: ${FEATURE_SHARED_RATE_LIMIT:-false}
+      FEATURE_REQUIRE_DB_TLS: ${FEATURE_REQUIRE_DB_TLS:-false}
+      FEATURE_API_DOCS: ${FEATURE_API_DOCS:-}  # empty = on outside production, off in production
+      FEATURE_METRICS_ENDPOINT: ${FEATURE_METRICS_ENDPOINT:-}  # empty = on outside production, off in production
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python -m app.fixtures.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-server-header
+    tmpfs:
+      - /tmp
+    ports:
+      - "${API_PORT:-8041}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    restart: unless-stopped
+
+  mcp:
+    <<: *hardening
+    build:
+      context: ./mcp_server
+    environment:
+      API_BASE_URL: http://api:8000
+      MCP_DEMO_SUBJECT: ${MCP_DEMO_SUBJECT:-mcp-service-instructor}
+      MCP_DEMO_ROLE: ${MCP_DEMO_ROLE:-instructor}
+      MCP_DEMO_TENANT: ${MCP_DEMO_TENANT:-institution-demo}
+    tmpfs:
+      - /tmp
+    ports:
+      - "${MCP_PORT:-9041}:9000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    restart: unless-stopped
+
+  web:
+    <<: *hardening
+    build:
+      context: ./frontend
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    ports:
+      - "${WEB_PORT:-3041}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+    restart: unless-stopped
+
+  # Only started with: docker compose --profile shared-ratelimit up -d
+  # Needed only when FEATURE_SHARED_RATE_LIMIT=true for multi-replica rate limiting.
+  redis:
+    profiles: ["shared-ratelimit"]
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+volumes:
+  pgdata:
+    name: adaptive-learning-intelligence-platform_pgdata

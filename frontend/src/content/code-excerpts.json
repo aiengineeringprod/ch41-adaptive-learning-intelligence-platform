@@ -1,0 +1,273 @@
+{
+  "generated_from": "repository source files (read verbatim)",
+  "folder_map": [
+    "backend/app/main.py            FastAPI app, routers, OpenAPI metadata, /metrics",
+    "backend/app/core/              config, JWT auth, policy, audit, errors, telemetry, middleware",
+    "backend/app/domain/            Pydantic schemas, BKT, state machines, prerequisite graph",
+    "backend/app/db/                SQLAlchemy models (pgvector column), tenant-scoped queries",
+    "backend/app/agents/            one file per agent (six agents)",
+    "backend/app/tools/             allowlisted tool registry and tool groups",
+    "backend/app/workflows/         LangGraph orchestrator and the approval gate",
+    "backend/app/ingestion/         load, chunk, scan, embed, store",
+    "backend/app/embeddings/        hashing embedder (default) and Azure OpenAI adapter",
+    "backend/app/llm/               provider-neutral LLMClient and deterministic fake",
+    "backend/app/api/               one router per resource",
+    "backend/alembic/               migrations (the only schema path)",
+    "mcp_server/                    FastMCP server; read_tools.py and mutation_tools.py",
+    "frontend/src/                  React + Vite UI; content/ holds the Knowledge Base data",
+    "scripts/                       screenshot capture and code-excerpt generation",
+    "deploy/azure/                  Bicep for Container Apps, PostgreSQL and Azure OpenAI"
+  ],
+  "request_flow": [
+    "1. Browser calls /api/v1/... ; nginx strips /api and forwards to FastAPI.",
+    "2. Middleware assigns a correlation id and applies the rate limit.",
+    "3. current_actor() validates the JWT (issuer, audience, expiry, role, tenant).",
+    "4. authorize() asks the PolicyEngine; a denial is audited in its own transaction.",
+    "5. The router validates the body with Pydantic and checks consent where required.",
+    "6. Workflows run the LangGraph graph; each agent writes a checkpoint and a step record.",
+    "7. Mutations create approvals; execution is single-use and bound to a hash.",
+    "8. Every decision and outcome is written to audit_events with redaction."
+  ],
+  "excerpts": [
+    {
+      "id": "learner-context",
+      "group": "Agents",
+      "file": "backend/app/agents/learner_context_agent.py",
+      "title": "Learner Context Agent",
+      "explanation": "Loads only pseudonymous fields and refuses to continue without an active adaptive_practice consent (403). Consent is a gate in code, not in a prompt.",
+      "lines": [
+        38,
+        63
+      ],
+      "code": "async def run(session: AsyncSession, tenant_id: str, learner_id: UUID) -> AgentOutput:\n    \"\"\"Returns AgentOutput whose data is the learner context. Raises 404 or 403 (consent).\"\"\"\n    learner = (\n        await session.execute(\n            select(Learner).where(\n                Learner.tenant_id == tenant_id, Learner.id == learner_id, Learner.status == \"active\"\n            )\n        )\n    ).scalar_one_or_none()\n    if learner is None:\n        AGENT_TRANSITIONS.labels(AGENT, \"not_found\").inc()\n        raise DomainError(404, \"learner_not_found\", \"learner not found\")\n    consent = await load_active_consent(session, tenant_id, learner_id)\n    if consent is None:\n        AGENT_TRANSITIONS.labels(AGENT, \"consent_required\").inc()\n        raise DomainError(403, \"consent_required\", f\"active consent for '{PURPOSE}' is required\")\n    AGENT_TRANSITIONS.labels(AGENT, \"succeeded\").inc()\n    context = {\n        \"learner_id\": str(learner.id),\n        \"class_id\": learner.class_id,\n        \"age_band\": learner.age_band,\n        \"goal_skill_code\": learner.goal_skill_code,\n        \"consent_basis\": consent.basis,\n        \"consent_policy_version\": consent.policy_version,\n    }\n    return AgentOutput(agent=AGENT, summary=\"minimal learner context built under active consent\", data=context)"
+    },
+    {
+      "id": "knowledge-tracing",
+      "group": "Agents",
+      "file": "backend/app/agents/knowledge_tracing_agent.py",
+      "title": "Knowledge Tracing Agent",
+      "explanation": "Appends a raw EvidenceEvent first, then updates the derived MasteryEstimate with BKT. Raw evidence and derived features stay separate, as the PRD requires.",
+      "lines": [
+        67,
+        106
+      ],
+      "code": "async def apply_attempt(\n    session: AsyncSession,\n    *,\n    tenant_id: str,\n    learner_id: UUID,\n    skill_id: UUID,\n    skill_code: str,\n    attempt_id: UUID,\n    correct: bool,\n    event_time: datetime,\n) -> dict:\n    \"\"\"Append evidence, then update the derived BKT estimate. Returns the new mastery state.\"\"\"\n    session.add(\n        EvidenceEvent(\n            tenant_id=tenant_id,\n            learner_id=learner_id,\n            skill_id=skill_id,\n            attempt_id=attempt_id,\n            observed_correct=correct,\n            event_time=event_time,\n        )\n    )\n    est = (\n        await session.execute(\n            select(MasteryEstimate).where(\n                MasteryEstimate.tenant_id == tenant_id,\n                MasteryEstimate.learner_id == learner_id,\n                MasteryEstimate.skill_id == skill_id,\n            )\n        )\n    ).scalar_one_or_none()\n    if est is None:\n        est = MasteryEstimate(\n            tenant_id=tenant_id,\n            learner_id=learner_id,\n            skill_id=skill_id,\n            p_mastery=bkt.DEFAULT_PARAMS.p_init,\n            uncertainty=1.0,\n            evidence_count=0,\n            model_version=bkt.MODEL_VERSION,"
+    },
+    {
+      "id": "content-mapping",
+      "group": "Agents",
+      "file": "backend/app/agents/content_mapping_agent.py",
+      "title": "Content Mapping Agent",
+      "explanation": "A pure function over the skill graph. It maps items to skills, prerequisites and difficulty, and its output contains no answer keys.",
+      "lines": [
+        41,
+        62
+      ],
+      "code": "def map_content(\n    skills: dict[str, SkillNode], items: Iterable[ItemRef], goal: str | None = None\n) -> AgentOutput:\n    in_scope = scope_skills(skills, goal)\n    by_skill: dict[str, list[ItemRef]] = {}\n    for it in items:\n        by_skill.setdefault(it.skill_code, []).append(it)\n    mapping = {}\n    for code in in_scope:\n        candidates = sorted(by_skill.get(code, []), key=lambda i: (i.difficulty, i.code))\n        mapping[code] = {\n            \"name\": skills[code].name,\n            \"prerequisites\": sorted(skills[code].prerequisites),\n            \"items\": [{\"code\": i.code, \"difficulty\": i.difficulty} for i in candidates],\n        }\n    return AgentOutput(\n        agent=AGENT,\n        summary=f\"mapped {len(in_scope)} skill(s) in scope\" + (f\" for goal '{goal}'\" if goal else \"\"),\n        data={\"scope\": in_scope, \"mapping\": mapping},\n    )"
+    },
+    {
+      "id": "planner",
+      "group": "Agents",
+      "file": "backend/app/agents/intervention_planner_agent.py",
+      "title": "Intervention Planner Agent",
+      "explanation": "Explainable rules in priority order. Unmet prerequisites produce one human-reviewed prerequisite review; thin evidence produces a diagnostic. Every item carries evidence references and confidence.",
+      "lines": [
+        45,
+        84
+      ],
+      "code": "def plan_interventions(\n    skills: dict[str, SkillNode],\n    mastery: dict[str, dict[str, Any]],\n    mapping: dict[str, dict],\n    scope: list[str],\n    max_items: int = 3,\n) -> AgentOutput:\n    mastery = {code: {**_default_mastery(), **mastery.get(code, {})} for code in set(skills) | set(mastery)}\n    mastery_p = {code: mastery.get(code, _default_mastery())[\"p_mastery\"] for code in skills}\n    planned: list[tuple[int, dict]] = []\n    blocked_skills: dict[str, list[str]] = {}\n    for code in scope:\n        m = {**_default_mastery(), **mastery.get(code, {})}\n        info = mapping.get(code, {\"items\": []})\n        items = info.get(\"items\", [])\n        unmet = unmet_prerequisites(skills[code].prerequisites if code in skills else [], mastery_p)\n        evidence_refs = {\"attempt_ids\": m[\"attempt_ids\"][:5], \"evidence_count\": m[\"evidence_count\"],\n                         \"model_version\": bkt.MODEL_VERSION}\n        p, u = m[\"p_mastery\"], m[\"uncertainty\"]\n        conf = _confidence(p, u)\n\n        if unmet:\n            weakest = min(unmet, key=lambda c: (mastery_p[c], c))\n            blocked_skills.setdefault(weakest, []).append(code)\n            continue\n\n        if m[\"evidence_count\"] < MIN_EVIDENCE:\n            target = _nearest(items, 0.3)\n            kind, rule, why = \"diagnostic\", \"diagnostic\", (\n                f\"Only {m['evidence_count']} observation(s); a diagnostic item reduces uncertainty ({u:.2f}).\")\n        elif p < 0.5 and m[\"recent_wrong_streak\"] >= 2:\n            target = _nearest(items, 0.0)\n            kind, rule, why = \"explanation\", \"explanation\", (\n                f\"Mastery p={p:.2f} and {m['recent_wrong_streak']} consecutive misses; review the worked hint first.\")\n        elif p < 0.85:\n            target = _nearest(items, min(0.95, p + 0.1))\n            kind, rule, why = \"practice\", \"practice\", (\n                f\"Mastery p={p:.2f} (interval uncertainty {u:.2f}); practice at a slightly harder item.\")\n        else:\n            target = _nearest(items, 0.5)"
+    },
+    {
+      "id": "coach",
+      "group": "Agents",
+      "file": "backend/app/agents/assessment_coach_agent.py",
+      "title": "Assessment Coach: answer-key leak guard",
+      "explanation": "Model output is untrusted. If it reveals the correct option letter or choice text, the text is replaced with a safe fallback.",
+      "lines": [
+        23,
+        34
+      ],
+      "code": "def leaks_answer(text: str, answer_key: str, choices: list[str]) -> bool:\n    lowered = text.lower()\n    if re.search(rf\"\\b(answer|correct|option|choice)\\s*(is|=|:)?\\s*\\(?{answer_key}\\)?\\b\", text, re.IGNORECASE):\n        return True\n    if re.search(rf\"\\(\\s*{answer_key}\\s*\\)\", text):\n        return True\n    idx = \"ABCD\".index(answer_key)\n    right = choices[idx].strip().lower() if idx < len(choices) else \"\"\n    return len(right) >= 6 and right in lowered\n\n\nasync def coach("
+    },
+    {
+      "id": "fairness",
+      "group": "Agents",
+      "file": "backend/app/agents/fairness_evaluator_agent.py",
+      "title": "Fairness and Quality Evaluator",
+      "explanation": "Attaches a verdict and flags. It never auto-applies anything; a needs_human_review verdict routes the recommendation to an instructor.",
+      "lines": [
+        30,
+        46
+      ],
+      "code": "def evaluate(recommendations: list[dict]) -> AgentOutput:\n    flags: list[str] = []\n    for rec in recommendations:\n        refs = rec.get(\"evidence_refs\", {})\n        if refs.get(\"evidence_count\", 0) < MIN_EVIDENCE and rec[\"intervention_kind\"] != \"diagnostic\":\n            flags.append(f\"low_evidence:{rec['skill_code']}\")\n        if rec.get(\"human_review_required\"):\n            flags.append(f\"human_review:{rec['skill_code']}\")\n        if rec[\"intervention_kind\"] == \"review\" and rec.get(\"rule\") == \"review_prerequisite\":\n            flags.append(f\"prerequisite_gate:{rec['skill_code']}\")\n    needs_review = any(f.startswith((\"human_review\", \"prerequisite_gate\")) for f in flags)\n    verdict = \"needs_human_review\" if needs_review else (\"pass_with_flags\" if flags else \"pass\")\n    return AgentOutput(\n        agent=AGENT,\n        summary=f\"verdict={verdict}; {len(flags)} flag(s)\",\n        data={\"verdict\": verdict, \"flags\": sorted(set(flags)), \"auto_apply\": False},\n    )"
+    },
+    {
+      "id": "orchestrator-graph",
+      "group": "Workflow",
+      "file": "backend/app/workflows/orchestrator.py",
+      "title": "LangGraph orchestrator",
+      "explanation": "Builds the state graph. Conditional edges stop the run on pause, cancel or failure, and the entry router resumes from the saved checkpoint.",
+      "lines": [
+        297,
+        326
+      ],
+      "code": "def build_graph(runner: Runner):\n    graph = StateGraph(WfState)\n\n    def make(name: str):\n        async def _node(state: WfState) -> dict[str, Any]:\n            return await runner.run_node(name, state)\n\n        return _node\n\n    for name in NODES:\n        graph.add_node(name, make(name))\n    graph.set_conditional_entry_point(lambda s: s.get(\"next_node\") or NODES[0], {n: n for n in NODES})\n\n    def after(name: str):\n        def _route(state: WfState) -> str:\n            if state.get(\"halt\"):\n                return END\n            return _next_of(name) if name != \"persist\" else END\n\n        return _route\n\n    for name in NODES:\n        targets = {n: n for n in NODES} | {END: END}\n        graph.add_conditional_edges(name, after(name), targets)\n    return graph.compile()\n\n\nasync def _create_run(session: AsyncSession, actor: Actor, learner_id: UUID, correlation_id: str,\n                      goal: str | None, pause_after: str | None) -> UUID:\n    async with new_session() as s:"
+    },
+    {
+      "id": "checkpoint",
+      "group": "Workflow",
+      "file": "backend/app/workflows/orchestrator.py",
+      "title": "Checkpoint in its own transaction",
+      "explanation": "After each agent, state and next_node are committed in a separate session. A crash or timeout therefore resumes from the last completed node.",
+      "lines": [
+        109,
+        126
+      ],
+      "code": "    async def checkpoint(self, state: WfState, steps: list[dict], next_node: str | None) -> str | None:\n        \"\"\"Commit a checkpoint in its own transaction; returns a control request (pause|cancel) if any.\"\"\"\n        async with new_session() as s:\n            row = await s.get(WorkflowRun, self.run_id)\n            row.state = _jsonable(state)\n            row.steps = steps\n            row.next_node = next_node\n            row.updated_at = _now()\n            control = row.control\n            if control in (\"pause\", \"cancel\"):\n                row.control = None\n            await s.commit()\n            return control\n\n    # ---- node bodies --------------------------------------------------------\n    async def _learner_context(self, state: WfState) -> tuple[dict, str]:\n        out = await learner_context_agent.run(self.session, self.actor.tenant_id, UUID(state[\"learner_id\"]))\n        goal = state.get(\"goal_skill_code\") or out.data.get(\"goal_skill_code\")"
+    },
+    {
+      "id": "approval-execute",
+      "group": "Approval gate",
+      "file": "backend/app/workflows/approvals.py",
+      "title": "Single-use execution with unknown outcome",
+      "explanation": "Only an approved record can execute. It is committed as executing before the side effect. A timeout becomes unknown_outcome and is never retried blindly.",
+      "lines": [
+        116,
+        155
+      ],
+      "code": "async def execute(\n    session: AsyncSession,\n    actor: Actor,\n    approval_id: UUID,\n    settings: Settings,\n    apply: Callable[[AsyncSession, Approval], Awaitable[None]] | None = None,\n) -> Approval:\n    \"\"\"Single-use execution. `apply` is injectable so failure modes can be tested.\"\"\"\n    apply = apply or apply_override\n    row = await _get(session, actor.tenant_id, approval_id)\n    if row.status != \"approved\":\n        raise DomainError(409, \"approval_not_executable\", f\"approval is '{row.status}'; only 'approved' executes\")\n    if row.expires_at <= _now():\n        _set_status(row, \"expired\")\n        await session.commit()\n        raise DomainError(409, \"approval_expired\", \"approval expired; propose again\")\n    recomputed = payload_hash(row.action, row.target_type, str(row.target_id), row.payload)\n    if recomputed != row.payload_hash:\n        raise DomainError(409, \"approval_binding_mismatch\", \"approval payload no longer matches its binding\")\n\n    _set_status(row, \"executing\")\n    await session.commit()  # durable before the side effect: a crash leaves 'executing', never silent success\n    with tracer.start_as_current_span(\"approval.execute\"):\n        try:\n            await asyncio.wait_for(apply(session, row), timeout=settings.execute_timeout_s)\n        except asyncio.TimeoutError:\n            await session.rollback()\n            row = await _get(session, actor.tenant_id, approval_id)\n            _set_status(row, \"unknown_outcome\")\n            row.outcome_detail = \"execution timed out; outcome unknown; reconcile before any retry\"\n            UNKNOWN_OUTCOMES.labels(row.action).inc()\n            await record_audit(session, actor, \"approval.execute\", \"approval\", str(row.id), approval_id=str(row.id),\n                               outcome=\"unknown_outcome\", details={\"action\": row.action})\n            await session.commit()\n            return row\n        except Exception as exc:  # permanent failure: no retry\n            await session.rollback()\n            row = await _get(session, actor.tenant_id, approval_id)\n            _set_status(row, \"failed\")\n            row.outcome_detail = f\"execution failed: {type(exc).__name__}\""
+    },
+    {
+      "id": "approval-binding",
+      "group": "Approval gate",
+      "file": "backend/app/workflows/approvals.py",
+      "title": "Approval binding hash",
+      "explanation": "A SHA-256 over action, target and parameters. Execution is refused if the stored payload no longer matches the hash it was approved with.",
+      "lines": [
+        34,
+        43
+      ],
+      "code": "def payload_hash(action: str, target_type: str, target_id: str, payload: dict[str, Any]) -> str:\n    canonical = json.dumps(\n        {\"action\": action, \"target_type\": target_type, \"target_id\": target_id, \"payload\": payload},\n        sort_keys=True,\n        separators=(\",\", \":\"),\n    )\n    return hashlib.sha256(canonical.encode()).hexdigest()\n\n\ndef _now() -> datetime:"
+    },
+    {
+      "id": "tool-registry",
+      "group": "Tools and MCP",
+      "file": "backend/app/tools/registry.py",
+      "title": "Allowlisted tool invocation",
+      "explanation": "The only path for an agent to call a tool. Unknown tools are denied, roles are checked, inputs are validated, and timeouts are enforced.",
+      "lines": [
+        65,
+        78
+      ],
+      "code": "    async def invoke(self, name: str, ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:\n        spec = self.get(name)\n        if ctx.actor.role not in spec.roles:\n            POLICY_DENIALS.labels(f\"tool:{name}\").inc()\n            raise DomainError(403, \"tool_forbidden\", f\"role '{ctx.actor.role}' may not call '{name}'\")\n        try:\n            parsed = spec.input_model.model_validate(args)\n        except ValidationError as exc:\n            raise DomainError(422, \"tool_input_invalid\", str(exc.errors()[0][\"msg\"])) from exc\n        try:\n            return await asyncio.wait_for(spec.handler(ctx, parsed), timeout=spec.timeout_s)\n        except asyncio.TimeoutError as exc:\n            TOOL_FAILURES.labels(name).inc()\n            raise DomainError(500, \"tool_timeout\", f\"tool '{name}' timed out after {spec.timeout_s}s\") from exc"
+    },
+    {
+      "id": "mcp-binding",
+      "group": "Tools and MCP",
+      "file": "mcp_server/policy.py",
+      "title": "MCP approval-token check",
+      "explanation": "The MCP layer refuses to call execute unless the token equals the approval's hash and the approval is approved, so no side effect happens before the gate.",
+      "lines": [
+        46,
+        52
+      ],
+      "code": "def verify_approval_binding(approval: dict[str, Any], token: str) -> None:\n    \"\"\"The token is bound to the exact action: it must equal the approval's payload hash, and the\n    approval must be approved (four-eyes is enforced by the API on approve).\"\"\"\n    if not token or token != approval.get(\"payload_hash\"):\n        raise PolicyViolation(\"approval token does not match this approval's binding\")\n    if approval.get(\"status\") != \"approved\":\n        raise PolicyViolation(f\"approval is '{approval.get('status')}'; only 'approved' can execute\")"
+    },
+    {
+      "id": "mcp-mutation",
+      "group": "Tools and MCP",
+      "file": "mcp_server/tools/mutation_tools.py",
+      "title": "MCP mutation tool: propose only",
+      "explanation": "The mutation tool creates an approval request and returns applied=false. Only the separate execute tool, with a bound token, can change state.",
+      "lines": [
+        25,
+        38
+      ],
+      "code": "    @mcp.tool(name=\"propose_recommendation_override\",\n              description=\"PROPOSE an override of a recommendation's intervention kind. Creates an approval request; \"\n                          \"nothing is applied. Returns the approval id and its binding token.\",\n              annotations=mutation)\n    async def propose_recommendation_override(\n        recommendation_id: Annotated[str, Field(description=\"Recommendation UUID\")],\n        intervention_kind: Literal[\"practice\", \"explanation\", \"review\", \"diagnostic\"],\n        reason: Annotated[str, Field(min_length=10, max_length=500)],\n    ) -> dict[str, Any]:\n        rid = _uuid(recommendation_id, \"recommendation_id\")\n        created = await client.request(\"POST\", f\"/v1/recommendations/{rid}/override\",\n                                       json_body={\"intervention_kind\": intervention_kind, \"reason\": reason})\n        return {\"approval_id\": created[\"id\"], \"status\": created[\"status\"],\n                \"approval_token\": created[\"payload_hash\"], \"applied\": False,"
+    },
+    {
+      "id": "policy",
+      "group": "Security",
+      "file": "backend/app/core/policy.py",
+      "title": "Policy engine in code",
+      "explanation": "Role matrix with learner self-ownership and default deny for unknown actions. The same decision applies in every route.",
+      "lines": [
+        55,
+        66
+      ],
+      "code": "    def decide(self, actor: Actor, action: str, learner_id: UUID | str | None = None) -> Decision: ...\n\n\nclass BuiltinPolicyEngine:\n    version = \"builtin-rbac-1\"\n\n    def decide(self, actor: Actor, action: str, learner_id: UUID | str | None = None) -> Decision:\n        roles = ACTION_ROLES.get(action)\n        if roles is None:\n            return Decision(False, \"unknown action (default deny)\")\n        if actor.role not in roles:\n            return Decision(False, f\"role '{actor.role}' not permitted for {action}\")"
+    },
+    {
+      "id": "token",
+      "group": "Security",
+      "file": "backend/app/core/security.py",
+      "title": "Token validation",
+      "explanation": "Checks issuer and audience. The demo dev issuer is refused when APP_ENV=production. OIDC keys are fetched from the JWKS URL.",
+      "lines": [
+        56,
+        85
+      ],
+      "code": "def verify_token(token: str, settings: Settings | None = None) -> Actor:\n    s = settings or get_settings()\n    try:\n        header = jwt.get_unverified_header(token)\n        unverified = jwt.decode(token, options={\"verify_signature\": False})\n    except jwt.PyJWTError as exc:\n        raise _unauthorized(\"malformed token\") from exc\n\n    issuer = unverified.get(\"iss\", \"\")\n    try:\n        if issuer == DEV_ISSUER:\n            if s.is_production:\n                raise _unauthorized(\"dev issuer is refused in production\")\n            claims = jwt.decode(\n                token, s.jwt_secret, algorithms=[\"HS256\"], audience=s.jwt_audience, issuer=DEV_ISSUER\n            )\n        else:\n            if not s.oidc_jwks_url:\n                raise _unauthorized(\"unknown issuer\")\n            if issuer != s.oidc_issuer:\n                raise _unauthorized(\"issuer mismatch\")\n            from jwt import PyJWKClient  # imported lazily: only needed for OIDC mode\n\n            key = PyJWKClient(s.oidc_jwks_url).get_signing_key_from_jwt(token).key\n            claims = jwt.decode(token, key, algorithms=[header.get(\"alg\", \"RS256\")], audience=s.jwt_audience, issuer=s.oidc_issuer)\n    except jwt.ExpiredSignatureError as exc:\n        raise _unauthorized(\"token expired\") from exc\n    except jwt.PyJWTError as exc:\n        raise _unauthorized(\"invalid token\") from exc"
+    },
+    {
+      "id": "tenancy",
+      "group": "Data",
+      "file": "backend/app/db/queries.py",
+      "title": "Tenant-scoped queries",
+      "explanation": "Every repository helper filters by tenant_id. Cross-tenant identifiers are simply not found, which returns 404.",
+      "lines": [
+        18,
+        27
+      ],
+      "code": "async def skill_graph(session: AsyncSession, tenant_id: str) -> tuple[dict[str, Skill], dict[str, list[str]]]:\n    skills = (await session.execute(select(Skill).where(Skill.tenant_id == tenant_id))).scalars().all()\n    by_id = {s.id: s for s in skills}\n    prereqs: dict[str, list[str]] = {s.code: [] for s in skills}\n    edges = (await session.execute(\n        select(SkillPrerequisite).where(SkillPrerequisite.tenant_id == tenant_id))).scalars().all()\n    for e in edges:\n        prereqs[by_id[e.skill_id].code].append(by_id[e.prerequisite_id].code)\n    return {s.code: s for s in skills}, {k: sorted(v) for k, v in prereqs.items()}"
+    },
+    {
+      "id": "ingest",
+      "group": "Ingestion",
+      "file": "backend/app/ingestion/pipeline.py",
+      "title": "Ingestion pipeline",
+      "explanation": "Dedupes by content hash, chunks with LangChain's RecursiveCharacterTextSplitter, scans for injection markers, embeds, and writes chunks with vectors to pgvector.",
+      "lines": [
+        76,
+        111
+      ],
+      "code": "async def ingest(\n    session: AsyncSession,\n    *,\n    tenant_id: str,\n    doc: LoadedDocument,\n    embedder: Embedder,\n) -> tuple[ContentDocument, bool]:\n    \"\"\"Returns (document, duplicate). Duplicate content is not re-embedded.\"\"\"\n    with tracer.start_as_current_span(\"ingestion.ingest\"):\n        digest = content_sha256(doc.text)\n        existing = (\n            await session.execute(\n                select(ContentDocument).where(\n                    ContentDocument.tenant_id == tenant_id, ContentDocument.content_sha256 == digest\n                )\n            )\n        ).scalar_one_or_none()\n        if existing is not None:\n            return existing, True\n        pieces = chunk(doc.text)\n        with tracer.start_as_current_span(\"ingestion.embed\"):\n            vectors = await embedder.embed(pieces)\n        record = ContentDocument(\n            tenant_id=tenant_id,\n            title=doc.title,\n            source_uri=doc.source_uri,\n            document_type=doc.document_type,\n            content_sha256=digest,\n            chunk_count=len(pieces),\n            source_time=doc.source_time,\n        )\n        session.add(record)\n        await session.flush()\n        for idx, (text, vec) in enumerate(zip(pieces, vectors)):\n            session.add(\n                ContentChunk("
+    },
+    {
+      "id": "search",
+      "group": "Ingestion",
+      "file": "backend/app/ingestion/pipeline.py",
+      "title": "pgvector cosine search",
+      "explanation": "Orders chunks by cosine distance inside the tenant boundary. Results are returned as untrusted text.",
+      "lines": [
+        124,
+        145
+      ],
+      "code": "async def search(session: AsyncSession, *, tenant_id: str, query: str, k: int, embedder: Embedder) -> list[dict]:\n    \"\"\"Cosine-distance nearest neighbours inside the tenant boundary (pgvector).\"\"\"\n    [qvec] = await embedder.embed([normalise(query)])\n    distance = ContentChunk.embedding.cosine_distance(qvec)\n    stmt = (\n        select(ContentChunk, ContentDocument.title, distance.label(\"distance\"))\n        .join(ContentDocument, ContentDocument.id == ContentChunk.document_id)\n        .where(ContentChunk.tenant_id == tenant_id)\n        .order_by(distance)\n        .limit(k)\n    )\n    hits = []\n    for chunk_row, title, dist in (await session.execute(stmt)).all():\n        hits.append(\n            {\n                \"chunk_id\": chunk_row.id,\n                \"document_id\": chunk_row.document_id,\n                \"title\": title,\n                \"chunk_index\": chunk_row.chunk_index,\n                \"text\": chunk_row.text,\n                \"score\": round(1.0 - float(dist), 4),\n                \"suspicious\": chunk_row.suspicious,"
+    },
+    {
+      "id": "bkt",
+      "group": "Domain",
+      "file": "backend/app/domain/bkt.py",
+      "title": "BKT update step",
+      "explanation": "The standard Bayesian Knowledge Tracing posterior and learning transition. The four parameters are explicit and versioned as bkt-v1.",
+      "lines": [
+        26,
+        39
+      ],
+      "code": "def update_mastery(p_known: float, correct: bool, params: BktParams = DEFAULT_PARAMS) -> float:\n    \"\"\"One BKT step: posterior given the observation, then the learning transition.\"\"\"\n    p = min(max(p_known, 0.0), 1.0)\n    if correct:\n        num = p * (1 - params.p_slip)\n        den = num + (1 - p) * params.p_guess\n    else:\n        num = p * params.p_slip\n        den = num + (1 - p) * (1 - params.p_guess)\n    posterior = num / den if den > 0 else p\n    return posterior + (1 - posterior) * params.p_transit\n\n\ndef replay(observations: list[bool], params: BktParams = DEFAULT_PARAMS) -> float:"
+    },
+    {
+      "id": "attempt-route",
+      "group": "API",
+      "file": "backend/app/api/attempts.py",
+      "title": "Attempt endpoint",
+      "explanation": "Authorizes, checks consent, scores the answer on the server against the protected key, records evidence, updates mastery and replays idempotent retries.",
+      "lines": [
+        50,
+        85
+      ],
+      "code": "async def submit_attempt(body: AttemptCreate, actor: Actor = ActorDep, session: AsyncSession = SessionDep,\n                         idem_key: str | None = IdemKey, llm: LLMClient = LLMDep):\n    await authorize(actor, \"attempt.submit\", body.learner_id)\n    digest = body_hash(body.model_dump(mode=\"json\"))\n    replay = await idempotency_lookup(session, actor, \"attempts\", idem_key, digest)\n    if replay is not None:\n        code, payload = replay\n        return JSONResponse(payload, status_code=code, headers={\"Idempotent-Replayed\": \"true\"})\n\n    await get_learner(session, actor.tenant_id, body.learner_id)\n    if await load_active_consent(session, actor.tenant_id, body.learner_id) is None:\n        raise DomainError(403, \"consent_required\", \"active consent for 'adaptive_practice' is required\")\n    item_row = (await session.execute(\n        select(AssessmentItem, Skill).join(Skill, Skill.id == AssessmentItem.skill_id).where(\n            AssessmentItem.tenant_id == actor.tenant_id, AssessmentItem.code == body.item_code)\n    )).one_or_none()\n    if item_row is None:\n        raise DomainError(404, \"item_not_found\", \"assessment item not found\")\n    item, skill = item_row\n    correct = body.selected_answer == item.answer_key  # answer key is compared server-side only\n    event_time = body.event_time or datetime.now(timezone.utc)\n    attempt = Attempt(tenant_id=actor.tenant_id, learner_id=body.learner_id, item_id=item.id,\n                      selected_answer=body.selected_answer, correct=correct, event_time=event_time,\n                      idempotency_key=idem_key, actor_id=actor.subject)\n    session.add(attempt)\n    await session.flush()\n    await knowledge_tracing_agent.apply_attempt(\n        session, tenant_id=actor.tenant_id, learner_id=body.learner_id, skill_id=skill.id,\n        skill_code=skill.code, attempt_id=attempt.id, correct=correct, event_time=event_time)\n    feedback = (await coach(llm, skill_name=skill.name, hint=item.hint or \"Review the definition.\",\n                            correct=correct, answer_key=item.answer_key, choices=list(item.choices))).data[\"feedback\"]\n    view = {m.skill_code: m for m in await mastery_views(session, actor.tenant_id, body.learner_id)}\n    out = AttemptOut(attempt_id=attempt.id, learner_id=body.learner_id, item_code=item.code,\n                     skill_code=skill.code, correct=correct, feedback=feedback, mastery=view[skill.code])\n    await record_audit(session, actor, \"attempt.submit\", \"attempt\", str(attempt.id),\n                       details={\"item_code\": item.code, \"skill_code\": skill.code, \"correct\": correct})"
+    }
+  ]
+}

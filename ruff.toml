@@ -1,0 +1,11 @@
+# Lint configuration for backend/, mcp_server/ and scripts/ (ruff 0.17.x).
+target-version = "py312"
+line-length = 120
+
+[lint]
+# B008: FastAPI's Depends() in parameter defaults is the framework's dependency-injection idiom.
+extend-ignore = ["B008"]
+
+[lint.per-file-ignores]
+# Tests deliberately assert "some error is raised" for malformed or unknown input, and use test doubles.
+"**/tests/**" = ["B017", "BLE001", "S110", "RUF059", "RUF012"]

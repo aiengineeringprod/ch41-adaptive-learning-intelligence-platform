@@ -1,0 +1,48 @@
+export interface Term {
+  term: string;
+  category: 'Domain' | 'Agentic AI' | 'Safety & governance' | 'Data & retrieval' | 'Operations';
+  definition: string;
+}
+
+export const GLOSSARY: Term[] = [
+  { term: 'Adaptive learning', category: 'Domain', definition: 'Choosing the next practice, explanation or review from the learner\'s measured mastery instead of a fixed path.' },
+  { term: 'Mastery estimate', category: 'Domain', definition: 'A derived probability that a learner has mastered a skill, computed from evidence (here: BKT).' },
+  { term: 'Evidence event', category: 'Domain', definition: 'A raw observation (an answered item) kept separately from derived features, with event time and ingestion time.' },
+  { term: 'Prerequisite', category: 'Domain', definition: 'A skill that must be sufficiently mastered before a dependent skill is practised. Enforced as a constraint.' },
+  { term: 'Skill graph', category: 'Domain', definition: 'Directed acyclic graph of skills and prerequisite edges. Cycles are rejected with 409.' },
+  { term: 'Knowledge tracing', category: 'Domain', definition: 'Estimating a learner\'s latent knowledge state over a sequence of responses.' },
+  { term: 'BKT (Bayesian Knowledge Tracing)', category: 'Domain', definition: 'A transparent hidden-Markov model with learn, slip and guess parameters; used here as the baseline model bkt-v1.' },
+  { term: 'Uncertainty', category: 'Domain', definition: 'How unsure the system is about a mastery value. Here 1/sqrt(1+n): 1.0 with no evidence, shrinking as evidence grows.' },
+  { term: 'Calibration', category: 'Domain', definition: 'Agreement between predicted probabilities and observed frequencies. Measured with Brier score and expected calibration error.' },
+  { term: 'Intervention', category: 'Domain', definition: 'A typed suggestion: practice, explanation, review or diagnostic. Advisory only.' },
+  { term: 'Diagnostic item', category: 'Domain', definition: 'An easy-to-medium item used to reduce uncertainty when evidence is thin.' },
+  { term: 'Agent', category: 'Agentic AI', definition: 'A logical role with a typed input and output contract. Here one module per agent in app/agents/.' },
+  { term: 'Orchestrator', category: 'Agentic AI', definition: 'The component that owns workflow state, transitions, checkpoints, timeouts and cancellation.' },
+  { term: 'LangGraph', category: 'Agentic AI', definition: 'A graph framework for stateful agent workflows with conditional edges. Used for the primary workflow.' },
+  { term: 'Checkpoint', category: 'Agentic AI', definition: 'A committed snapshot of workflow state and the next node, written after each agent. Enables resume.' },
+  { term: 'Tool allowlist', category: 'Agentic AI', definition: 'The only set of tools an agent may call. Each tool declares schema, roles, side effect and timeout.' },
+  { term: 'MCP (Model Context Protocol)', category: 'Agentic AI', definition: 'An open protocol for exposing tools and resources to AI clients. Here, a FastMCP server on port 9041.' },
+  { term: 'Side-effect class', category: 'Agentic AI', definition: 'Whether a tool only reads (read) or changes state (mutation). Mutations always require approval.' },
+  { term: 'Approval gate', category: 'Safety & governance', definition: 'A check that a consequential change was proposed, approved by someone else, and executed exactly once.' },
+  { term: 'Four-eyes principle', category: 'Safety & governance', definition: 'The approver must be a different person from the requester.' },
+  { term: 'Approval binding', category: 'Safety & governance', definition: 'A hash over action, target and parameters. Execution is refused if the bound payload changed.' },
+  { term: 'Unknown outcome', category: 'Operations', definition: 'A side effect whose result is uncertain after a timeout. It is reconciled from real state, never retried blindly.' },
+  { term: 'Idempotency key', category: 'Operations', definition: 'A client-supplied key that makes a repeated command return the original result instead of repeating it.' },
+  { term: 'Consent', category: 'Safety & governance', definition: 'A recorded permission for one processing purpose. Withdrawal stops future processing.' },
+  { term: 'Guardian consent', category: 'Safety & governance', definition: 'Consent given by a parent or guardian, required for learners under 13 in this demo.' },
+  { term: 'Pseudonymisation', category: 'Safety & governance', definition: 'Replacing direct identifiers with a stable label. The API never stores names.' },
+  { term: 'Tenant isolation', category: 'Safety & governance', definition: 'Every query is filtered by institution. Cross-tenant access returns 404.' },
+  { term: 'RBAC policy', category: 'Safety & governance', definition: 'Role-based rules evaluated in code by a PolicyEngine interface, with learner self-ownership checks.' },
+  { term: 'Prompt injection', category: 'Safety & governance', definition: 'Text inside data that tries to change instructions. Handled by treating it as data inside delimiters.' },
+  { term: 'Untrusted content', category: 'Safety & governance', definition: 'Documents, learner text and tool output. Passed as data, scanned, and never executed.' },
+  { term: 'Fairness disparity', category: 'Safety & governance', definition: 'The gap in outcome rates between subgroups. Cohorts below the minimum size are suppressed.' },
+  { term: 'Embedding', category: 'Data & retrieval', definition: 'A fixed-length vector representing text meaning. The local default is a deterministic hashing embedder.' },
+  { term: 'pgvector', category: 'Data & retrieval', definition: 'A PostgreSQL extension that stores vectors and supports cosine-distance search.' },
+  { term: 'Chunking', category: 'Data & retrieval', definition: 'Splitting a document into overlapping pieces before embedding (LangChain RecursiveCharacterTextSplitter).' },
+  { term: 'RAG (Retrieval-Augmented Generation)', category: 'Data & retrieval', definition: 'Retrieving relevant passages and giving them to a model as context. Here used for formative hints.' },
+  { term: 'Problem+JSON', category: 'Operations', definition: 'A standard error format (RFC 9457) with type, status, code, detail and correlation_id.' },
+  { term: 'Correlation ID', category: 'Operations', definition: 'An identifier passed through logs, audit events and responses to trace one request.' },
+  { term: 'Schema version', category: 'Operations', definition: 'The version of the typed contracts an output conforms to. Stored with each recommendation.' },
+  { term: 'Golden dataset', category: 'Operations', definition: 'A versioned, seeded set of cases used to evaluate behaviour reproducibly.' },
+  { term: 'Controlled experiment', category: 'Operations', definition: 'Deterministically assigning learners to arms (for example control and adaptive) to compare outcomes.' },
+];

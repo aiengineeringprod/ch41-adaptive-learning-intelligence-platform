@@ -1,0 +1,47 @@
+{
+  "_comment": "Synthetic demo curriculum (Statistics certification prep). No real learner, school or vendor data.",
+  "skills": [
+    {"code": "arith.fractions", "name": "Fractions and ratios", "description": "Operate on fractions and proportional reasoning.", "prerequisites": []},
+    {"code": "algebra.linear", "name": "Linear equations", "description": "Solve and interpret linear equations.", "prerequisites": ["arith.fractions"]},
+    {"code": "stats.descriptive", "name": "Descriptive statistics", "description": "Mean, median, spread and distribution shape.", "prerequisites": ["arith.fractions"]},
+    {"code": "stats.probability", "name": "Probability basics", "description": "Events, complements and conditional probability.", "prerequisites": ["stats.descriptive"]},
+    {"code": "stats.regression", "name": "Simple linear regression", "description": "Fit, interpret slope and residuals.", "prerequisites": ["algebra.linear", "stats.descriptive"]},
+    {"code": "stats.inference", "name": "Hypothesis testing", "description": "Null and alternative hypotheses, p-values, errors.", "prerequisites": ["stats.probability"]}
+  ],
+  "learning_objects": [
+    {"code": "lo.frac.01", "skill_code": "arith.fractions", "title": "Equivalent fractions", "objective": "Recognise and produce equivalent fractions."},
+    {"code": "lo.alg.01", "skill_code": "algebra.linear", "title": "Solving for x", "objective": "Isolate the unknown in one-step and two-step equations."},
+    {"code": "lo.desc.01", "skill_code": "stats.descriptive", "title": "Center and spread", "objective": "Choose mean or median with justification."},
+    {"code": "lo.prob.01", "skill_code": "stats.probability", "title": "Complement rule", "objective": "Compute P(not A) = 1 - P(A)."},
+    {"code": "lo.reg.01", "skill_code": "stats.regression", "title": "Reading a slope", "objective": "Interpret the slope in context."},
+    {"code": "lo.inf.01", "skill_code": "stats.inference", "title": "Type I error", "objective": "Define a Type I error and its rate."}
+  ],
+  "items": [
+    {"code": "frac.q1", "skill_code": "arith.fractions", "prompt": "Which fraction is equivalent to 2/3?", "choices": ["4/6", "3/5", "2/5", "6/2"], "answer_key": "A", "difficulty": 0.2, "hint": "Multiply numerator and denominator by the same non-zero number."},
+    {"code": "frac.q2", "skill_code": "arith.fractions", "prompt": "What is 1/2 + 1/4?", "choices": ["2/6", "1/6", "3/4", "1/8"], "answer_key": "C", "difficulty": 0.4, "hint": "Convert to a common denominator first."},
+    {"code": "frac.q3", "skill_code": "arith.fractions", "prompt": "A recipe scales 3 cups to 9 cups. What ratio is applied?", "choices": ["2x", "3x", "6x", "1/3x"], "answer_key": "B", "difficulty": 0.6, "hint": "Divide the new amount by the old one."},
+    {"code": "alg.q1", "skill_code": "algebra.linear", "prompt": "Solve 2x + 3 = 11.", "choices": ["x = 3", "x = 4", "x = 7", "x = 8"], "answer_key": "B", "difficulty": 0.3, "hint": "Subtract 3 from both sides, then divide by 2."},
+    {"code": "alg.q2", "skill_code": "algebra.linear", "prompt": "If y = 4x - 2, what is y when x = 3?", "choices": ["10", "12", "14", "8"], "answer_key": "A", "difficulty": 0.45, "hint": "Substitute x = 3 and simplify."},
+    {"code": "alg.q3", "skill_code": "algebra.linear", "prompt": "Solve 5 - x = 2x - 4.", "choices": ["x = 3", "x = 1", "x = -1", "x = 9/3"], "answer_key": "A", "difficulty": 0.7, "hint": "Collect the x terms on one side."},
+    {"code": "desc.q1", "skill_code": "stats.descriptive", "prompt": "Data: 2, 4, 4, 5, 9. Which statistic is the median?", "choices": ["4", "5", "4.8", "9"], "answer_key": "B", "difficulty": 0.25, "hint": "Order the values, then take the middle one."},
+    {"code": "desc.q2", "skill_code": "stats.descriptive", "prompt": "Which measure is most resistant to an extreme outlier?", "choices": ["Mean", "Range", "Median", "Sum"], "answer_key": "C", "difficulty": 0.4, "hint": "Think about which statistic depends on the middle position."},
+    {"code": "desc.q3", "skill_code": "stats.descriptive", "prompt": "A distribution with a long right tail is usually described as:", "choices": ["Left-skewed", "Right-skewed", "Symmetric", "Uniform"], "answer_key": "B", "difficulty": 0.55, "hint": "The tail points in the direction of skew."},
+    {"code": "prob.q1", "skill_code": "stats.probability", "prompt": "P(A) = 0.3. What is P(not A)?", "choices": ["0.3", "0.7", "0.09", "1.3"], "answer_key": "B", "difficulty": 0.3, "hint": "Probabilities of an event and its complement sum to one."},
+    {"code": "prob.q2", "skill_code": "stats.probability", "prompt": "Two independent events each have probability 0.5. What is P(both)?", "choices": ["1.0", "0.5", "0.25", "0.1"], "answer_key": "C", "difficulty": 0.5, "hint": "Independent events multiply."},
+    {"code": "prob.q3", "skill_code": "stats.probability", "prompt": "Which expresses conditional probability of A given B?", "choices": ["P(A and B)/P(B)", "P(A)+P(B)", "P(A)P(B)", "P(B)/P(A)"], "answer_key": "A", "difficulty": 0.65, "hint": "Restrict the sample space to B."},
+    {"code": "reg.q1", "skill_code": "stats.regression", "prompt": "In y-hat = 2.5 + 0.8x, what does 0.8 represent?", "choices": ["Intercept", "Slope", "Residual", "Correlation"], "answer_key": "B", "difficulty": 0.3, "hint": "It multiplies x."},
+    {"code": "reg.q2", "skill_code": "stats.regression", "prompt": "A residual equals:", "choices": ["Predicted minus observed", "Observed minus predicted", "Slope times x", "Mean of y"], "answer_key": "B", "difficulty": 0.5, "hint": "Compare the data point with the line."},
+    {"code": "reg.q3", "skill_code": "stats.regression", "prompt": "Which indicates a good linear fit?", "choices": ["Residuals with no pattern", "A funnel-shaped residual plot", "R squared near zero", "Curved residuals"], "answer_key": "A", "difficulty": 0.6, "hint": "Look for structure left in the residuals."},
+    {"code": "inf.q1", "skill_code": "stats.inference", "prompt": "A Type I error is:", "choices": ["Failing to reject a false null", "Rejecting a true null", "Using a biased sample", "Choosing a wrong test"], "answer_key": "B", "difficulty": 0.35, "hint": "It is a false positive."},
+    {"code": "inf.q2", "skill_code": "stats.inference", "prompt": "A p-value is the probability of:", "choices": ["The null being true", "Data at least this extreme if the null is true", "The alternative being true", "A correct decision"], "answer_key": "B", "difficulty": 0.55, "hint": "Assume the null and ask how surprising the data are."},
+    {"code": "inf.q3", "skill_code": "stats.inference", "prompt": "Increasing sample size generally:", "choices": ["Increases standard error", "Decreases standard error", "Has no effect on power", "Makes the null true"], "answer_key": "B", "difficulty": 0.7, "hint": "Standard error scales with one over the root of n."}
+  ],
+  "learners": [
+    {"pseudonym": "learner-ana-01", "class_id": "class-stats-101", "age_band": "18_plus", "goal_skill_code": "stats.inference", "consent_basis": "self", "script": [true, true, true, true, true]},
+    {"pseudonym": "learner-ben-02", "class_id": "class-stats-101", "age_band": "18_plus", "goal_skill_code": "stats.regression", "consent_basis": "self", "script": [false, false, true, false, false]},
+    {"pseudonym": "learner-cara-03", "class_id": "class-stats-101", "age_band": "13_17", "goal_skill_code": "stats.probability", "consent_basis": "self", "script": [true, false, false, true, false]},
+    {"pseudonym": "learner-dev-04", "class_id": "class-stats-101", "age_band": "under_13", "goal_skill_code": "arith.fractions", "consent_basis": "guardian", "script": [true, true, false, true, true]},
+    {"pseudonym": "learner-eli-05", "class_id": "class-stats-101", "age_band": "18_plus", "goal_skill_code": "stats.descriptive", "consent_basis": "self", "script": [false, true, false, true, false]},
+    {"pseudonym": "learner-fay-06", "class_id": "class-stats-101", "age_band": "18_plus", "goal_skill_code": "stats.inference", "consent_basis": "self", "script": [true, false, true, false, false]}
+  ]
+}
